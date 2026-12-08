@@ -44,6 +44,14 @@ export function useMe() {
   };
 }
 
+/**
+ * Requêtes à vider au changement de session : tout sauf les domaines et la session elle-même.
+ * La requête de session doit survivre : l'observateur passif de la racine (canal temps réel,
+ * appels) resterait sinon accroché à une requête supprimée et ne verrait jamais la connexion.
+ */
+const keepAcrossSessions = (q: { queryKey: readonly unknown[] }) =>
+  q.queryKey[0] !== 'domains' && q.queryKey[0] !== meKey[0];
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -58,7 +66,7 @@ export function useLogin() {
     mutationFn: (input: { email: string; password: string }) =>
       api<{ ok: true }>('/auth/login', { method: 'POST', body: input }),
     onSuccess: async () => {
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'domains' });
+      qc.removeQueries({ predicate: keepAcrossSessions });
       await qc.fetchQuery({ queryKey: meKey, queryFn: () => api<Me>('/auth/me') });
     },
   });
@@ -70,7 +78,7 @@ export function useRegister() {
     mutationFn: (input: RegisterInput) =>
       api<{ ok: true }>('/auth/register', { method: 'POST', body: input }),
     onSuccess: async () => {
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'domains' });
+      qc.removeQueries({ predicate: keepAcrossSessions });
       await qc.fetchQuery({ queryKey: meKey, queryFn: () => api<Me>('/auth/me') });
     },
   });
@@ -86,7 +94,7 @@ export function useLogout() {
     },
     onSettled: () => {
       qc.setQueryData(meKey, null);
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'domains' && q.queryKey !== meKey });
+      qc.removeQueries({ predicate: keepAcrossSessions });
     },
   });
 }
